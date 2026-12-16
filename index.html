@@ -154,7 +154,7 @@ ol.steps li{margin:3px 0}
 /* sheet */
 #sheet{position:fixed;inset:0;z-index:50;display:none;background:rgba(20,16,10,.4);align-items:flex-end;justify-content:center}
 #sheet.on{display:flex}
-#sheet .pn{background:var(--paper2);width:100%;max-width:560px;max-height:92dvh;overflow:auto;border-radius:14px 14px 0 0;padding:16px 18px calc(18px + var(--sb));box-shadow:0 -6px 24px rgba(0,0,0,.2)}
+#sheet .pn{background:var(--paper2);width:100%;max-width:560px;max-height:92%;overscroll-behavior:contain;overflow:auto;border-radius:14px 14px 0 0;padding:16px 18px calc(18px + var(--sb));box-shadow:0 -6px 24px rgba(0,0,0,.2)}
 .shd{display:flex;justify-content:space-between;align-items:center;border-bottom:3px double var(--green);padding-bottom:6px;margin-bottom:6px}
 .shd h2{margin:0;font-size:22px;font-weight:400;color:var(--green)}
 .shd button{min-height:40px;padding:0 6px;color:var(--mut);font-size:14px}
@@ -975,6 +975,11 @@ $('#icsIn').addEventListener('change',async e=>{const fs=[...e.target.files];e.t
 function restoreText(txt){try{const d=JSON.parse(txt);if(!d||!d.v||!Array.isArray(d.roles))throw 0;S=Object.assign(fresh(),d);S._t=S._t||{};closeSheet();touch(...SECS);toast('Backup restored')}catch(err){toast('That isn’t a planner backup')}}
 $('#jsonIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;restoreText(await f.text())});
 document.addEventListener('input',e=>{if(e.target.id==='n-q'){V.nq=e.target.value;const r=$('#n-res');if(r)r.innerHTML=noteResults(V.nq)}});
+/* keep the sheet above the iPhone keyboard */
+{const vv=window.visualViewport,sh=$('#sheet');
+ const fit=()=>{if(!vv)return;sh.style.top=vv.offsetTop+'px';sh.style.height=vv.height+'px';sh.style.bottom='auto'};
+ if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
+ document.addEventListener('focusin',e=>{if(e.target.closest&&e.target.closest('#sheet')&&e.target.matches('input,textarea,select'))setTimeout(()=>{fit();e.target.scrollIntoView({block:'center',behavior:'smooth'})},320)});}
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!==V.view){V.view=h;render()}});
 /* roll the day over if the app stays open past midnight */
 let lastT=today();setInterval(()=>{const t=today();if(t!==lastT){if(V.day===lastT)V.day=t;if(V.wk===monday(lastT))V.wk=monday(t);lastT=t;render()}},60000);

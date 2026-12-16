@@ -289,7 +289,7 @@ function hasData(){return S.tasks.length||S.habits.length||S.goals.length||S.ide
 function backupDue(){if(!hasData())return null;const b=bkInfo(),T=today();if(b.later===T)return null;
  if(!b.last)return'never';const age=dBetween(b.last,T);if(age>=7)return'late';if(wdi(T)===6&&monday(b.last)!==monday(T))return'weekly';return null}
 /* ============ view state ============ */
-const V={tsub:'list',gsub:'goals',rq:null,nq:'',view:'today',day:today(),wk:monday(today()),sub:'this',hm:today().slice(0,7),gy:null};
+const V={gopen:null,tsub:'list',gsub:'goals',rq:null,nq:'',view:'today',day:today(),wk:monday(today()),sub:'this',hm:today().slice(0,7),gy:null};
 const VIEWS=['today','tasks','week','goals','habits','notes','setup'];
 
 /* ============ calendar (imported .ics) ============ */
@@ -523,7 +523,7 @@ function vGoals(){
   h+=`<div class="role"><h3 class="i-${r.ink}">${esc(r.name)}${r.motto?` <i>${esc(r.motto)}</i>`:''}</h3>`;
   h+=mine.map(g=>{const hs=S.habits.filter(x=>x.goal===g.id&&!x.archived);const rk=S.blocks.filter(x=>x.rock&&x.goal===g.id&&(x.week===monday(T)||(x.date&&monday(x.date)===monday(T))));
    const marks=hs.reduce((s,x)=>s+weekCount(x.id,T),0)+rk.filter(x=>x.done).length;
-   return`<button class="goal" data-act="editGoal" data-id="${g.id}"><span class="gc hw i-${r.ink}" aria-label="${esc(gcode(g))}">${gnum(g)}</span><span><div class="gt hw i-${r.ink}">${esc(g.title)}</div>${g.q&&g.q[cq]?`<div class="gq"><b>Q${cq}</b> ${esc(g.q[cq])}</div>`:''}<div class="fb">${hs.length||rk.length?'Fed by '+[...hs.map(x=>esc(x.name)),...rk.map(x=>'Big Rock: '+esc(x.title))].join(' · ')+(marks?` <span class="x hw">${'✕'.repeat(Math.min(marks,20))}</span> this week`:''):'Nothing feeds this yet. Link a habit or a Big Rock to it.'}</div></span></button>`}).join('')||`<div class="empty">No ${esc(r.name.toLowerCase())} goal for ${Y} yet.</div>`;
+   const op=V.gopen===g.id;return`<button class="goal" data-act="gopen" data-id="${g.id}" aria-expanded="${op}"><span class="gc hw i-${r.ink}" aria-label="${esc(gcode(g))}">${gnum(g)}</span><span><div class="gt hw i-${r.ink}">${esc(g.title)}</div>${g.q&&g.q[cq]?`<div class="gq"><b>Q${cq}</b> ${esc(g.q[cq])}</div>`:''}<div class="fb">${hs.length||rk.length?'Fed by '+[...hs.map(x=>esc(x.name)),...rk.map(x=>'Big Rock: '+esc(x.title))].join(' · ')+(marks?` <span class="x hw">${'✕'.repeat(Math.min(marks,20))}</span> this week`:''):'Nothing feeds this yet. Link a habit or a Big Rock to it.'}</div></span></button>${op?goalDetail(g,cq,r.ink):''}`}).join('')||`<div class="empty">No ${esc(r.name.toLowerCase())} goal for ${Y} yet.</div>`;
   h+=`</div>`}
  h+=`<div class="btns"><button class="btn" data-act="newGoal">+ New goal</button></div>`;
  return h;
@@ -873,6 +873,41 @@ function saveReview(k){const{q}=qParse(k);const R={goals:{},wins:fv2('rv-w'),les
   const nx=row.querySelector('[data-k=next]');const g=goal(id);if(nx&&g){g.q=g.q||{};g.q[q+1]=nx.value.trim()}}
  S.reviews[k]=R;touch('reviews','goals');toast('Review saved')}
 
+/* ============ goal breakdown ============ */
+function habitRate(h,a,b){let sch=0,dn=0;for(let d=a;d<=b;d=addD(d,1))if(hOn(h,d)){sch++;if(hDone(h.id,d))dn++}return sch?dn/sch:null}
+function streak(h){let n=0,d=today();if(hOn(h,d)&&!hDone(h.id,d))d=addD(d,-1);for(let i=0;i<400;i++){if(h.from&&d<h.from)break;if(hOn(h,d)){if(hDone(h.id,d))n++;else break}d=addD(d,-1)}return n}
+function goalDetail(g,cq,ink){
+ const T=today();const hs=S.habits.filter(x=>x.goal===g.id);const rocks=S.blocks.filter(x=>x.rock&&x.goal===g.id);const ts=S.tasks.filter(t=>t.goal===g.id&&t.status!=='fwd');
+ const pct=v=>v==null?'—':Math.round(v*100)+'%';
+ const avg=(a,b)=>{const v=hs.filter(h=>!h.archived).map(h=>habitRate(h,a,b)).filter(x=>x!=null);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null};
+ const now30=avg(addD(T,-29),T),prev30=avg(addD(T,-59),addD(T,-30));
+ const trend=now30==null||prev30==null?'':now30>prev30+.04?' <span style="color:var(--green)">▲ up from '+pct(prev30)+'</span>':now30<prev30-.04?' <span style="color:var(--burg)">▼ down from '+pct(prev30)+'</span>':' <span style="color:var(--mut)">steady</span>';
+ const rd=rocks.filter(x=>x.done).length,td=ts.filter(t=>t.status==='done').length,to=ts.filter(isOpen);
+ const stat=(n,l)=>`<div style="text-align:center"><div style="font-size:22px;line-height:1.1">${n}</div><div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)">${l}</div></div>`;
+ let h=`<div class="gd" style="margin:0 0 6px 36px;padding:8px 0 12px;border-bottom:1px solid var(--rule)">`;
+ h+=`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-bottom:8px;border-bottom:1px solid var(--rule)">${stat(pct(now30),'habits kept, 30 days')}${stat(rd+'/'+rocks.length,'Big Rocks done')}${stat(td+'/'+(td+to.length),'tasks done')}</div>`;
+ if(trend)h+=`<p class="note" style="text-align:center;margin-top:4px">Habits${trend}</p>`;
+ /* 12-week bars */
+ const act=hs.filter(x=>!x.archived);
+ if(act.length){const M=monday(T);let bars='';for(let i=11;i>=0;i--){const a=addD(M,-7*i),b=addD(a,6)<T?addD(a,6):T;const v=avg(a,b);const hpx=v==null?0:Math.max(2,Math.round(v*44));bars+=`<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px"><div class="i-${ink}" style="width:70%;height:${hpx}px;background:currentColor;opacity:${i?0.55:0.9};border-radius:1px"></div><span style="font-size:9px;color:var(--mut)">${i%3===0?MS[pd(a).getMonth()].slice(0,3)+' '+pd(a).getDate():''}</span></div>`}
+  h+=`<div class="fl">Habits kept, week by week</div><div style="display:flex;gap:2px;height:62px;align-items:stretch;border-bottom:1px solid var(--rule)">${bars}</div>`}
+ /* quarters */
+ h+=`<div class="fl">Quarterly targets</div>`+[1,2,3,4].map(q=>{const rv=(S.reviews[g.year+'-Q'+q]||{goals:{}}).goals[g.id]||{};const lab={done:'✓ done',on:'on track',behind:'behind',drop:'let go'}[rv.s]||(q===cq?'now':'');
+  return`<div class="li" style="min-height:34px;align-items:flex-start;padding:5px 0"><b style="color:var(--green);width:26px;flex:none;font-size:13px">Q${q}</b><span class="f" style="font-size:14px;${q===cq?'font-weight:700':''}">${g.q&&g.q[q]?esc(g.q[q]):'<i style="color:var(--mut)">not set</i>'}${rv.note?`<span style="display:block;font-size:12px;font-style:italic;color:var(--mut)">${esc(rv.note)}</span>`:''}</span><span class="w">${lab}</span></div>`}).join('');
+ /* habits */
+ h+=`<div class="fl">Habits</div>`+(hs.length?hs.map(x=>`<button class="li" data-act="editHabit" data-id="${x.id}" style="min-height:36px"><span class="f hw i-blue" style="font-size:19px">${esc(x.name)}${x.archived?' <i style="font:italic 11px Georgia,serif;color:var(--mut)">retired</i>':''}</span><span class="w">${weekCount(x.id,T)} this wk · ${streak(x)}-day streak · ${pct(habitRate(x,addD(T,-29),T))}</span></button>`).join(''):'<div class="empty">No habit feeds this goal. Pick it under “Serves goal” when you add a habit.</div>');
+ /* rocks */
+ const rk=rocks.slice().sort((a,b)=>((b.date||b.week||'')>(a.date||a.week||''))?1:-1).slice(0,6);
+ h+=`<div class="fl">Big Rocks</div>`+(rk.length?rk.map(x=>`<button class="li" data-act="blk" data-id="${x.id}" style="min-height:36px"><span class="cb hw" style="width:18px;height:18px;font-size:20px">${x.done?'✓':''}</span><span class="f hw i-${inkOf(x.role)}" style="font-size:19px;${x.done?'opacity:.6':''}">${esc(x.title)}</span><span class="w">${x.date?fShort(x.date):'week of '+fShort(x.week)}</span></button>`).join(''):'<div class="empty">No Big Rocks for this goal yet.</div>');
+ /* tasks */
+ h+=`<div class="fl">Tasks</div>`+(to.length||td?to.map(t=>`<button class="li" data-act="editTask" data-id="${t.id}" style="min-height:36px"><span class="f hw i-blue" style="font-size:19px">${esc(t.pri||'')} ${esc(t.title)}</span><span class="w">${t.date?fShort(t.date):'someday'}</span></button>`).join('')+(td?`<p class="note">${td} done so far.</p>`:''):'<div class="empty">No tasks linked. Choose this goal under “Serves goal” on a task.</div>');
+ /* log */
+ const lg=(g.log||[]).slice().reverse();
+ h+=`<div class="fl">Progress notes</div>`+lg.map(x=>`<div class="li" style="align-items:flex-start;padding:5px 0"><span class="w" style="width:46px;font-style:normal">${MS[pd(x.date).getMonth()]} ${pd(x.date).getDate()}</span><span class="f hw i-blue" style="font-size:19px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.text)}</span><button class="mini" data-act="gdel" data-g="${g.id}" data-id="${x.id}" style="color:var(--mut)" aria-label="Delete note">✕</button></div>`).join('');
+ h+=`<textarea class="fi hw" id="gl-${g.id}" placeholder="How is it going? Weigh-in, milestone, a thought…" style="color:var(--blue);min-height:56px;margin-top:6px;border-style:dashed"></textarea><div class="btns" style="justify-content:space-between"><button class="btn" data-act="editGoal" data-id="${g.id}">Edit goal</button><button class="btn p" data-act="glog" data-id="${g.id}">Add note</button></div>`;
+ return h+`</div>`;
+}
+
 /* ============ phase 2: Art Trainer link ============ */
 function artCard(D){const isArt=rid=>{const r=role(rid);return r&&/art/i.test(r.name)};
  const hs=habitsOrdered().filter(x=>hOn(x,D)&&(isArt((goal(x.goal)||{}).role)||/sketch|draw|paint|art/i.test(x.name)));
@@ -932,6 +967,9 @@ const A={
  moveStd:el=>{const b=S.ideal.find(x=>x.id===el.dataset.id);if(!b)return;const D=el.dataset.d;b.skips=[...(b.skips||[]),D];S._t.ideal=Date.now();SY.q.add('ideal');saveLocal();render();blockSheet(null,D,tm(b.start));pn().querySelector('#f-t').value=b.title;pn().querySelector('#f-b').value=b.end;const c=pn().querySelector(`[data-g=role] [data-v="${b.role}"]`);if(c)c.classList.add('on')},
  ack:el=>{S.acks[el.dataset.k]=1;touch('acks')},
  ev:el=>evSheet(el.dataset.d,el.dataset.id),
+ gopen:el=>{V.gopen=V.gopen===el.dataset.id?null:el.dataset.id;render();if(V.gopen){const b=document.querySelector(`[data-act=gopen][data-id="${V.gopen}"]`);if(b)b.scrollIntoView({block:'start',behavior:'smooth'})}},
+ glog:el=>{const g=goal(el.dataset.id);const t=fv2('gl-'+g.id);if(!g||!t)return;g.log=g.log||[];g.log.push({id:uid(),date:today(),text:t});touch('goals')},
+ gdel:el=>{const g=goal(el.dataset.g);if(!g)return;g.log=(g.log||[]).filter(x=>x.id!==el.dataset.id);touch('goals')},
  newGoal:()=>goalSheet(null),editGoal:el=>goalSheet(goal(el.dataset.id)),saveGoal:el=>saveGoal(el.dataset.id),
  delGoal:el=>{const id=el.dataset.id;S.goals=S.goals.filter(g=>g.id!==id);for(const h of S.habits)if(h.goal===id)h.goal='';closeSheet();touch('goals','habits')},
  roles:()=>rolesSheet(),

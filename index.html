@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Daily planner</title>
 <meta name="theme-color" content="#D9CFB6">
 <meta name="color-scheme" content="only light">
@@ -18,7 +18,7 @@
 <style>
 :root,:root[data-theme]{color-scheme:only light;--desk:#D9CFB6;--paper:#F5EFDF;--paper2:#FFFDF6;--rule:#C9D3DC;--rule2:rgba(201,211,220,.5);--ink:#2A2620;--mut:#6E665A;--pencil:#8A8478;--green:#1F4D3A;--blue:#1E3A8A;--burg:#7A2632;--violet:#5B3A86;--brown:#7A4E1E;--black:#2A2620;--margin:rgba(122,38,50,.35);--t1:#DED0A6;--t2:#D9C79A;--t3:#D3C092;--t4:#CDB98A;--t5:#C2AD7E;--t6:#B8A273;--shade:rgba(42,38,32,.05);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--desk);color:var(--ink)}
+html,body{margin:0;background:var(--desk);color:var(--ink);touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 body{font:15px/1.45 'Libre Caslon Text',Georgia,serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
@@ -96,7 +96,7 @@ h1{font-weight:400;font-size:30px;line-height:1.05;color:var(--green);margin:0}
 .li .f{flex:1}
 .li .w{font-size:11px;font-style:italic;color:var(--mut);white-space:nowrap}
 .cb{width:22px;height:22px;border:1.3px solid var(--ink);display:grid;place-items:center;flex:none;font-size:24px;line-height:1;color:var(--blue);border-radius:1px}
-.gc{min-width:22px;height:22px;padding:0 3px;border:1px solid currentColor;border-radius:11px;display:inline-grid;place-items:center;font-size:15px;line-height:1;flex:none}
+.gc{min-width:22px;height:22px;padding:0 6px;white-space:nowrap;border:1px solid currentColor;border-radius:11px;display:inline-grid;place-items:center;font-size:15px;line-height:1;flex:none}
 .pin{width:10px;height:10px;flex:none}
 /* habits on today */
 .hgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
@@ -169,6 +169,7 @@ select.fi{appearance:auto}
 .chip.dy{min-width:40px;padding:4px 0}
 .rv .chip{font-size:13px;padding:2px 9px;min-height:34px}
 .chk{display:flex;align-items:center;gap:10px;font-size:14px;margin-top:12px;min-height:40px}
+input.fi,textarea.fi,select.fi{font-size:max(16px,1em)!important}
 .chk input{width:22px;height:22px;accent-color:var(--green)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sfoot{display:flex;gap:8px;justify-content:space-between;margin-top:18px;flex-wrap:wrap}
@@ -269,7 +270,8 @@ const role=id=>S.roles.find(r=>r.id===id);
 const inkOf=rid=>(role(rid)||{}).ink||'blue';
 const goal=id=>S.goals.find(g=>g.id===id);
 const rletter=rid=>{const r=role(rid);return((r&&r.name.trim()[0])||'G').toUpperCase()};
-const gcode=g=>{if(!g)return'';const i=S.goals.filter(x=>x.year===g.year&&x.role===g.role).sort((a,b)=>a.n-b.n).indexOf(g)+1;return rletter(g.role)+(i||'')};
+const gnum=g=>S.goals.filter(x=>x.year===g.year&&x.role===g.role).sort((a,b)=>a.n-b.n).indexOf(g)+1;
+const gcode=g=>{if(!g)return'';const r=role(g.role);return((r&&r.name)||'Goal')+' '+(gnum(g)||'')};
 const habit=id=>S.habits.find(h=>h.id===id);
 const stack=id=>S.stacks.find(s=>s.id===id);
 
@@ -521,7 +523,7 @@ function vGoals(){
   h+=`<div class="role"><h3 class="i-${r.ink}">${esc(r.name)}${r.motto?` <i>${esc(r.motto)}</i>`:''}</h3>`;
   h+=mine.map(g=>{const hs=S.habits.filter(x=>x.goal===g.id&&!x.archived);const rk=S.blocks.filter(x=>x.rock&&x.goal===g.id&&(x.week===monday(T)||(x.date&&monday(x.date)===monday(T))));
    const marks=hs.reduce((s,x)=>s+weekCount(x.id,T),0)+rk.filter(x=>x.done).length;
-   return`<button class="goal" data-act="editGoal" data-id="${g.id}"><span class="gc hw i-${r.ink}">${gcode(g)}</span><span><div class="gt hw i-${r.ink}">${esc(g.title)}</div>${g.q&&g.q[cq]?`<div class="gq"><b>Q${cq}</b> ${esc(g.q[cq])}</div>`:''}<div class="fb">${hs.length||rk.length?'Fed by '+[...hs.map(x=>esc(x.name)),...rk.map(x=>'Big Rock: '+esc(x.title))].join(' · ')+(marks?` <span class="x hw">${'✕'.repeat(Math.min(marks,20))}</span> this week`:''):'Nothing feeds this yet. Link a habit or a Big Rock to it.'}</div></span></button>`}).join('')||`<div class="empty">No ${esc(r.name.toLowerCase())} goal for ${Y} yet.</div>`;
+   return`<button class="goal" data-act="editGoal" data-id="${g.id}"><span class="gc hw i-${r.ink}" aria-label="${esc(gcode(g))}">${gnum(g)}</span><span><div class="gt hw i-${r.ink}">${esc(g.title)}</div>${g.q&&g.q[cq]?`<div class="gq"><b>Q${cq}</b> ${esc(g.q[cq])}</div>`:''}<div class="fb">${hs.length||rk.length?'Fed by '+[...hs.map(x=>esc(x.name)),...rk.map(x=>'Big Rock: '+esc(x.title))].join(' · ')+(marks?` <span class="x hw">${'✕'.repeat(Math.min(marks,20))}</span> this week`:''):'Nothing feeds this yet. Link a habit or a Big Rock to it.'}</div></span></button>`}).join('')||`<div class="empty">No ${esc(r.name.toLowerCase())} goal for ${Y} yet.</div>`;
   h+=`</div>`}
  h+=`<div class="btns"><button class="btn" data-act="newGoal">+ New goal</button></div>`;
  return h;
@@ -975,6 +977,7 @@ $('#icsIn').addEventListener('change',async e=>{const fs=[...e.target.files];e.t
  if(n){touch('cal');toast(n+' events imported')}});
 function restoreText(txt){try{const d=JSON.parse(txt);if(!d||!d.v||!Array.isArray(d.roles))throw 0;S=Object.assign(fresh(),d);S._t=S._t||{};closeSheet();touch(...SECS);toast('Backup restored')}catch(err){toast('That isn’t a planner backup')}}
 $('#jsonIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;restoreText(await f.text())});
+document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('input',e=>{if(e.target.id==='n-q'){V.nq=e.target.value;const r=$('#n-res');if(r)r.innerHTML=noteResults(V.nq)}});
 /* keep the sheet above the iPhone keyboard */
 {const vv=window.visualViewport,sh=$('#sheet');

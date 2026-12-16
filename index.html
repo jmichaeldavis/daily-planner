@@ -989,7 +989,7 @@ async function start(){
  const h=location.hash.slice(1);V.view=VIEWS.includes(h)?h:'today';if(pv.sub)V.sub=pv.sub;
  render();saveLocal();schedPush();
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
- if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){const t=today();if(t!==lastT){if(V.day===lastT)V.day=t;if(V.wk===monday(lastT))V.wk=monday(t);lastT=t}render()}});
 start();

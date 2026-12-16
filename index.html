@@ -74,6 +74,7 @@ h1{font-weight:400;font-size:30px;line-height:1.05;color:var(--green);margin:0}
 .box.ev{color:var(--pencil);border-style:solid}
 .box.dn{opacity:.55;text-decoration:line-through}
 .box small{display:block;font-size:13px;opacity:.8}
+.box .bt{display:block}
 .wk .box{font-size:13px;padding:0 2px;line-height:.95}
 .wk .box small{display:none}
 .wk .stdl{font-size:12px;left:3px;right:0;overflow:hidden}
@@ -381,7 +382,7 @@ function colHTML(D,H,wk){
    const left=`calc(${L}px + (100% - ${L+R}px) * ${i.l/n})`,w=`calc((100% - ${L+R}px) / ${n} - 2px)`;
    const cls=i.k==='ev'?'ev':`i-${i.ink}${i.rock?' rock':''}${i.done?' dn':''}`;
    const rot=((i.id.charCodeAt(i.id.length-1)%7)-3)*.25;
-   h+=`<button class="box hw ${cls}" data-act="${i.k==='ev'?'ev':'blk'}" data-id="${esc(i.id)}" data-d="${D}" style="top:${top}px;height:${ht}px;left:${left};width:${w};transform:rotate(${rot}deg)">${esc(i.t)}${ht>34&&!wk?`<small>${fRange(i.a,i.b)}${i.k==='ev'?' · '+esc(i.cal):''}</small>`:''}</button>`}}
+   h+=`<button class="box hw ${cls}" data-act="${i.k==='ev'?'ev':'blk'}" data-id="${esc(i.id)}" data-d="${D}" style="top:${top}px;height:${ht}px;left:${left};width:${w};transform:rotate(${rot}deg)"><span class="bt">${esc(i.t)}</span>${ht>34&&!wk?`<small>${fRange(i.a,i.b)}${i.k==='ev'?' · '+esc(i.cal):''}</small>`:''}</button>`}}
  for(const o of overlaps(D))h+=`<span class="flag" style="top:${y(o.o.a)-6}px" aria-label="Overlap">!</span>`;
  return h;
 }
@@ -411,6 +412,7 @@ function render(){
  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.v===V.view));
  const p=$('#page');const f={today:vToday,tasks:vTasks,week:vWeek,goals:vGoals,habits:vHabits,setup:vSetup,notes:vNotes}[V.view]||vToday;
  const lb=bkInfo().last;p.innerHTML=f()+`<p class="sync" id="syncline">${esc(SY.status)}${lb?' Last backup '+fShort(lb)+'.':''}</p>`;
+ fitBoxes();
  try{localStorage.setItem('paper-planner-view',JSON.stringify({view:V.view,sub:V.sub}))}catch(e){}
 }
 function head(title,sub,right,navAct){return`<div class="ph"><div><h1>${title}</h1><div class="sub">${sub}</div></div>${right?`<div class="r">${right}</div>`:''}</div>`}
@@ -523,7 +525,7 @@ function vGoals(){
   h+=`<div class="role"><h3 class="i-${r.ink}">${esc(r.name)}${r.motto?` <i>${esc(r.motto)}</i>`:''}</h3>`;
   h+=mine.map(g=>{const hs=S.habits.filter(x=>x.goal===g.id&&!x.archived);const rk=S.blocks.filter(x=>x.rock&&x.goal===g.id&&(x.week===monday(T)||(x.date&&monday(x.date)===monday(T))));
    const marks=hs.reduce((s,x)=>s+weekCount(x.id,T),0)+rk.filter(x=>x.done).length;
-   const op=V.gopen===g.id;return`<button class="goal" data-act="gopen" data-id="${g.id}" aria-expanded="${op}"><span class="gc hw i-${r.ink}" aria-label="${esc(gcode(g))}">${gnum(g)}</span><span><div class="gt hw i-${r.ink}">${esc(g.title)}</div>${g.q&&g.q[cq]?`<div class="gq"><b>Q${cq}</b> ${esc(g.q[cq])}</div>`:''}<div class="fb">${hs.length||rk.length?'Fed by '+[...hs.map(x=>esc(x.name)),...rk.map(x=>'Big Rock: '+esc(x.title))].join(' · ')+(marks?` <span class="x hw">${'✕'.repeat(Math.min(marks,20))}</span> this week`:''):'Nothing feeds this yet. Link a habit or a Big Rock to it.'}</div></span></button>${op?goalDetail(g,cq,r.ink):''}`}).join('')||`<div class="empty">No ${esc(r.name.toLowerCase())} goal for ${Y} yet.</div>`;
+   const op=V.gopen===g.id;return`<button class="goal" data-act="gopen" data-id="${g.id}" aria-expanded="${op}"><span class="gc hw i-${r.ink}" aria-label="${esc(gcode(g))}">${gnum(g)}</span><span><div class="gt hw i-${r.ink}">${esc(g.title)}</div>${g.q&&g.q[cq]?`<div class="gq"><b>Q${cq}</b> ${esc(g.q[cq])}</div>`:''}${op?'':`<div class="fb">${hs.length||rk.length?'Fed by '+[...hs.map(x=>esc(x.name)),...rk.map(x=>'Big Rock: '+esc(x.title))].join(' · ')+(marks?` <span class="x hw">${'✕'.repeat(Math.min(marks,20))}</span> this week`:''):'Nothing feeds this yet. Link a habit or a Big Rock to it.'}</div>`}</span></button>${op?goalDetail(g,cq,r.ink):''}`}).join('')||`<div class="empty">No ${esc(r.name.toLowerCase())} goal for ${Y} yet.</div>`;
   h+=`</div>`}
  h+=`<div class="btns"><button class="btn" data-act="newGoal">+ New goal</button></div>`;
  return h;
@@ -873,6 +875,10 @@ function saveReview(k){const{q}=qParse(k);const R={goals:{},wins:fv2('rv-w'),les
   const nx=row.querySelector('[data-k=next]');const g=goal(id);if(nx&&g){g.q=g.q||{};g.q[q+1]=nx.value.trim()}}
  S.reviews[k]=R;touch('reviews','goals');toast('Review saved')}
 
+/* shrink handwriting in small time blocks until it fits */
+function fitBoxes(){for(const b of document.querySelectorAll('#page .box')){b.style.fontSize='';b.style.overflowWrap='';let f=parseFloat(getComputedStyle(b).fontSize);const min=b.closest('.wk')?8:12;const t=b.querySelector('.bt');if(!t)continue;const rg=document.createRange();rg.selectNodeContents(t);const over=()=>{const r=rg.getBoundingClientRect(),q=b.getBoundingClientRect();return r.right>q.right-2.5||r.bottom>q.bottom-1.5||b.scrollHeight>b.clientHeight+1};while(over()&&f>min){f-=.5;b.style.fontSize=f+'px'}if(over())b.style.overflowWrap='anywhere'}}
+{let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{try{fitBoxes()}catch(e){}},150)})}
+if(document.fonts){document.fonts.ready.then(()=>{try{fitBoxes()}catch(e){}});document.fonts.addEventListener('loadingdone',()=>{try{fitBoxes()}catch(e){}})}
 /* ============ goal breakdown ============ */
 function habitRate(h,a,b){let sch=0,dn=0;for(let d=a;d<=b;d=addD(d,1))if(hOn(h,d)){sch++;if(hDone(h.id,d))dn++}return sch?dn/sch:null}
 function streak(h){let n=0,d=today();if(hOn(h,d)&&!hDone(h.id,d))d=addD(d,-1);for(let i=0;i<400;i++){if(h.from&&d<h.from)break;if(hOn(h,d)){if(hDone(h.id,d))n++;else break}d=addD(d,-1)}return n}

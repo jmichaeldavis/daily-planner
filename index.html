@@ -56,6 +56,8 @@ h1{font-weight:400;font-size:30px;line-height:1.05;color:var(--green);margin:0}
 .trow .me{font-size:17px;color:var(--mut);padding:0 0 5px 6px;line-height:1;white-space:nowrap;align-self:end}
 .trow.done .tt,.trow.del .tt{text-decoration:line-through;text-decoration-thickness:1.5px;opacity:.6}
 .trow.fwd .tt{opacity:.55}
+.ftal{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}.ft{border:1px solid var(--rule);border-radius:4px;padding:6px 0 4px;display:flex;flex-direction:column;align-items:center;background:transparent}.ft b{font-size:30px;line-height:1;font-weight:600}.ft span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}.ft.on{border-color:var(--green);background:var(--shade);box-shadow:inset 0 0 0 1px var(--green)}
+.fr{align-items:flex-start;padding:7px 0}.fr .fd{width:48px;font-style:normal;padding-top:5px;flex:none}.fr .f{display:flex;flex-direction:column;gap:1px;min-width:0}.fti{font-size:21px;line-height:1.15;overflow-wrap:anywhere}.fm{font-size:12px;font-style:italic;color:var(--mut)}.fn{font-size:13px;color:var(--ink);opacity:.8;white-space:pre-wrap;overflow-wrap:anywhere}
 .empty{font-size:13px;font-style:italic;color:var(--mut);padding:10px 0;border-bottom:1px solid var(--rule)}
 .note{font-size:12px;font-style:italic;color:var(--mut);margin:6px 0 0;line-height:1.45}
 .banner{border:1.3px solid var(--burg);color:var(--burg);border-radius:4px 7px 5px 6px/6px 4px 7px 5px;padding:8px 10px;margin-top:10px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -194,6 +196,7 @@ input.fi,textarea.fi,select.fi{font-size:max(16px,1em)!important}
   <button class="tab" data-act="go" data-v="goals" style="background:var(--t4)">Goals</button>
   <button class="tab" data-act="go" data-v="habits" style="background:var(--t5)">Habits</button>
   <button class="tab" data-act="go" data-v="notes" style="background:var(--t6)">Notes</button>
+  <button class="tab" data-act="go" data-v="fin" style="background:#B19B6C">Finished</button>
   <button class="tab gear" data-act="go" data-v="setup" style="background:#AE9868" aria-label="Setup"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
  </nav>
 </div>
@@ -257,12 +260,12 @@ const QUOTES=[
 
 /* ============ state ============ */
 const KEY='paper-planner-v1';
-const SECS=['settings','roles','goals','tasks','blocks','ideal','stacks','habits','cal','acks','maint','areas','notes','ntitles','reviews'];
+const SECS=['settings','roles','goals','tasks','blocks','ideal','stacks','habits','cal','acks','maint','areas','notes','ntitles','reviews','fin'];
 const ART='https://claude.ai/artifact/5UrC1v8aSkj6CpimJoh9AY';
 function fresh(){return{v:1,_t:{},
  settings:{dayStart:5,dayEnd:22,planAM:'07:00',reviewPM:'21:00',weekPlan:'17:00',cues:true,quotes:'both',myQuotes:[]},
  roles:[{id:'r-self',name:'Self',motto:'',ink:'green'},{id:'r-partner',name:'Partner',motto:'',ink:'burg'},{id:'r-parent',name:'Parent',motto:'',ink:'burg'},{id:'r-work',name:'Work',motto:'',ink:'blue'},{id:'r-artist',name:'Artist',motto:'',ink:'violet'}],
- goals:[],tasks:[],blocks:[],ideal:[],stacks:[],habits:[],cal:{cals:[]},acks:{},hlog:{},maint:[],areas:['Home','Hot tub','Car','Health & life'],notes:[],ntitles:{},reviews:{}}}
+ goals:[],tasks:[],blocks:[],ideal:[],stacks:[],habits:[],cal:{cals:[]},acks:{},hlog:{},maint:[],areas:['Home','Hot tub','Car','Health & life'],notes:[],ntitles:{},reviews:{},fin:[]}}
 let S=fresh();
 function loadLocal(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.v)return s}catch(e){}return null}
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -292,8 +295,8 @@ function hasData(){return S.tasks.length||S.habits.length||S.goals.length||S.ide
 function backupDue(){if(!hasData())return null;const b=bkInfo(),T=today();if(b.later===T)return null;
  if(!b.last)return'never';const age=dBetween(b.last,T);if(age>=7)return'late';if(wdi(T)===6&&monday(b.last)!==monday(T))return'weekly';return null}
 /* ============ view state ============ */
-const V={gopen:null,tsub:'list',gsub:'goals',rq:null,nq:'',view:'today',day:today(),wk:monday(today()),sub:'this',hm:today().slice(0,7),gy:null};
-const VIEWS=['today','tasks','week','goals','habits','notes','setup'];
+const V={fk:'',fy:null,gopen:null,tsub:'list',gsub:'goals',rq:null,nq:'',view:'today',day:today(),wk:monday(today()),sub:'this',hm:today().slice(0,7),gy:null};
+const VIEWS=['today','tasks','week','goals','habits','notes','fin','setup'];
 
 /* ============ calendar (imported .ics) ============ */
 function icsDate(v,p){
@@ -414,7 +417,7 @@ function nextNum(D,p){return Math.max(0,...S.tasks.filter(t=>t.date===D&&t.pri==
 function render(){
  evMemo.clear();
  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.v===V.view));
- const p=$('#page');const f={today:vToday,tasks:vTasks,week:vWeek,goals:vGoals,habits:vHabits,setup:vSetup,notes:vNotes}[V.view]||vToday;
+ const p=$('#page');const f={today:vToday,tasks:vTasks,week:vWeek,goals:vGoals,habits:vHabits,setup:vSetup,notes:vNotes,fin:vFin}[V.view]||vToday;
  const lb=bkInfo().last;p.innerHTML=f()+`<p class="sync" id="syncline">${esc(SY.status)}${lb?' Last backup '+fShort(lb)+'.':''}</p>`;
  fitBoxes();
  try{localStorage.setItem('paper-planner-view',JSON.stringify({view:V.view,sub:V.sub}))}catch(e){}
@@ -846,6 +849,30 @@ function noteResults(q){q=(q||'').trim().toLowerCase();if(q.length<2)return'';
  return r.length?r.map(n=>`<button class="li" data-act="noteDay" data-d="${n.date}"><span class="w" style="width:52px;font-style:normal">${MS[pd(n.date).getMonth()]} ${pd(n.date).getDate()}</span><span class="f hw i-blue" style="font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(n.text)}</span></button>`).join(''):'<div class="empty">No notes match.</div>'}
 function noteSheet(n){if(!n)return;openSheet(shHead('Note')+`<span class="fl">${fShort(n.date)}</span><textarea class="fi hw" id="f-t" style="font-size:21px;color:var(--blue);min-height:120px">${esc(n.text)}</textarea><span class="fl">Time</span><input class="fi" type="time" id="f-tm" value="${esc(n.time||'')}"><div class="sfoot"><button class="btn d" data-act="delNote" data-id="${n.id}">Delete</button><button class="btn p" data-act="saveNote" data-id="${n.id}">Save</button></div>`)}
 
+/* ============ Finished log ============ */
+const FK=[['book','Book','blue','Books'],['game','Game','green','Games'],['art','Art','violet','Art'],['other','Other','brown','Other']];
+const fkOf=k=>FK.find(x=>x[0]===k)||FK[3];
+const stars=n=>n?'★'.repeat(n)+'<span style="opacity:.25">'+'★'.repeat(5-n)+'</span>':'';
+function vFin(){
+ const Y=V.fy||+today().slice(0,4);const all=(S.fin||[]).filter(x=>+x.date.slice(0,4)===Y);
+ const list=all.filter(x=>!V.fk||x.kind===V.fk).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+ let h=`<div class="ph"><div><h1>Finished</h1><div class="sub">${Y} · ${all.length} ${all.length===1?'thing':'things'} seen through</div></div><div class="r"><div class="nav"><button data-act="finY" data-v="-1" aria-label="Previous year">‹</button><button data-act="finY" data-v="1" aria-label="Next year">›</button></div><button class="lk" data-act="finNew" style="color:var(--green)">+ Log it</button></div></div>`;
+ h+=`<div class="ftal">${FK.map(([k,,ink,pl])=>{const n=all.filter(x=>x.kind===k).length;return`<button class="ft${V.fk===k?' on':''}" data-act="finK" data-v="${k}" aria-pressed="${V.fk===k}"><b class="hw i-${ink}">${n}</b><span>${pl}</span></button>`}).join('')}</div>`;
+ h+=`<p class="note" style="text-align:center">${V.fk?`Showing ${fkOf(V.fk)[3].toLowerCase()} only. Tap again to show all.`:'Finish what you start. Every line here is one you saw through.'}</p>`;
+ if(!list.length)return h+`<div class="empty">${all.length?'Nothing of this kind yet this year.':'Nothing logged for '+Y+' yet. Finished a book, a game or a piece? Log it.'}</div>`;
+ let m='';for(const x of list){const mm=x.date.slice(0,7);if(mm!==m){m=mm;h+=`<div class="sh"><span>${MN[+mm.slice(5)-1]}</span><span class="m">${list.filter(y=>y.date.slice(0,7)===mm).length}</span></div>`}
+  const[,lab,ink]=fkOf(x.kind);
+  h+=`<button class="li fr" data-act="finEdit" data-id="${x.id}"><span class="w fd">${MS[pd(x.date).getMonth()]} ${pd(x.date).getDate()}</span><span class="f"><span class="hw i-${ink} fti">${esc(x.title)}</span><span class="fm">${lab}${x.by?' · '+esc(x.by):''}${x.rate?` · <span class="i-${ink}">${stars(x.rate)}</span>`:''}</span>${x.note?`<span class="fn">${esc(x.note)}</span>`:''}</span></button>`}
+ return h}
+function finSheet(x){const isNew=!x;x=x||{kind:V.fk||'book',title:'',by:'',date:today(),rate:0,note:''};
+ openSheet(shHead(isNew?'Log a finish':'Finished')+`<span class="fl">What kind</span>${chipsHTML('kind',FK.map(([k,l,ink])=>[k,l,'i-'+ink]),x.kind)}
+ <span class="fl">Title</span><input class="fi hw" id="f-t" value="${esc(x.title)}" placeholder="Project Hail Mary" autofocus>
+ <span class="fl">By / on</span><input class="fi" id="f-by" value="${esc(x.by||'')}" placeholder="Author, console, medium… (optional)">
+ <span class="fl">Finished on</span><input class="fi" type="date" id="f-d" value="${esc(x.date)}">
+ <span class="fl">Rating (optional)</span>${chipsHTML('rate',[1,2,3,4,5].map(n=>[String(n),n+' ★','i-green']),String(x.rate||''))}
+ <span class="fl">Notes</span><textarea class="fi" id="f-n" placeholder="What stuck with you? (optional)" style="min-height:70px">${esc(x.note||'')}</textarea>
+ <div class="sfoot">${isNew?'<span></span>':`<button class="btn d" data-act="finDel" data-id="${x.id}">Delete</button>`}<button class="btn p" data-act="finSave" data-id="${isNew?'':x.id}">${isNew?'Log it':'Save'}</button></div>`)}
+
 /* ============ phase 2: quarterly review ============ */
 const curQ=()=>{const d=pd(today());return d.getFullYear()+'-Q'+(Math.floor(d.getMonth()/3)+1)};
 const qParse=k=>{const[y,q]=k.split('-Q').map(Number);return{y,q}};
@@ -988,6 +1015,12 @@ const A={
  saveRoles:()=>{const rows=[...pn().querySelectorAll('.rr')];const out=rows.map(r=>({id:r.dataset.id,name:r.querySelector('[data-k=name]').value.trim(),ink:r.querySelector('[data-k=ink]').value,motto:r.querySelector('[data-k=motto]').value.trim()})).filter(r=>r.name);if(!out.length){toast('Keep at least one role');return}S.roles=out;closeSheet();touch('roles')},
  newHabit:()=>habitSheet(null),editHabit:el=>habitSheet(habit(el.dataset.id)),saveHabit:el=>saveHabit(el.dataset.id),
  delHabit:el=>{const x=habit(el.dataset.id);if(x)x.archived=true;closeSheet();touch('habits');toast('Habit retired. Its history stays in the tracker log.')},
+ finY:el=>{V.fy=(V.fy||+today().slice(0,4))+ +el.dataset.v;render()},
+ finK:el=>{V.fk=V.fk===el.dataset.v?'':el.dataset.v;render()},
+ finNew:()=>finSheet(null),
+ finEdit:el=>finSheet((S.fin||[]).find(x=>x.id===el.dataset.id)),
+ finSave:el=>{const title=fv('f-t');if(!title){toast('Give it a title');return}S.fin=S.fin||[];let x=el.dataset.id&&S.fin.find(y=>y.id===el.dataset.id);if(!x){x={id:uid()};S.fin.push(x)}Object.assign(x,{kind:chipVal('kind')||'other',title,by:fv('f-by'),date:fv('f-d')||today(),rate:+chipVal('rate')||0,note:fv('f-n')});closeSheet();V.fy=+x.date.slice(0,4);touch('fin');toast('Logged. Nice work finishing it.')},
+ finDel:el=>{S.fin=(S.fin||[]).filter(x=>x.id!==el.dataset.id);closeSheet();touch('fin')},
  htog:el=>{hToggle(el.dataset.id,el.dataset.d)},
  hkind:el=>{const v=+el.dataset.v;hSet(el.dataset.id,el.dataset.d,hVal(el.dataset.id,el.dataset.d)===v?0:v)},
  editStack:el=>stackSheet(stack(el.dataset.id)),

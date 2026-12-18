@@ -398,7 +398,7 @@ const mkey=D=>D.slice(0,7);
 const hVal=(hid,D)=>((S.hlog[mkey(D)]||{})[D.slice(8)]||{})[hid]||0;const hDone=(hid,D)=>!!hVal(hid,D);
 function hSet(hid,D,v){const k=mkey(D),d=D.slice(8);const m=S.hlog[k]=S.hlog[k]||{};const x=m[d]=m[d]||{};if(v)x[hid]=v;else delete x[hid];touch('hlog-'+k)}
 const cueTxt=c=>/^after\b/i.test(c.trim())?c.trim():'After I '+c.trim();
-function hToggle(hid,D){const k=mkey(D),d=D.slice(8);const m=S.hlog[k]=S.hlog[k]||{};const x=m[d]=m[d]||{};if(x[hid])delete x[hid];else x[hid]=1;touch('hlog-'+k)}
+function hToggle(hid,D){const v=hVal(hid,D);hSet(hid,D,v===0?1:v===1?2:0)}
 const hOn=(h,D)=>!h.archived&&(!h.days||h.days.includes(wdi(D)))&&(!h.from||h.from<=D);
 function missedPrev(h,D){for(let i=1;i<=7;i++){const p=addD(D,-i);if(h.from&&p<h.from)return null;if(hOn(h,p))return hDone(h.id,p)?null:p}return null}
 function habitsOrdered(){const so=S.stacks.map(s=>s.id);return S.habits.filter(h=>!h.archived).slice().sort((a,b)=>(so.indexOf(a.stack)-so.indexOf(b.stack))||((a.order||0)-(b.order||0)))}
@@ -448,7 +448,7 @@ function vToday(){
  const hs=habitsOrdered().filter(x=>hOn(x,D));
  h+=`<div class="sh"><span>Daily tracking</span><span class="m">habit stacks</span></div>`;
  if(!hs.length)h+=`<div class="empty">No habits scheduled today. <button class="lk" data-act="newHabit">Add a habit</button></div>`;
- else h+=`<div class="hgrid">${hs.map(x=>{const v=hVal(x.id,D),dn=!!v,st=stack(x.stack),ms=!dn&&missedPrev(x,D);return`<div class="hc${dn?' ok':''}" role="button" tabindex="0" data-act="htog" data-id="${x.id}" data-d="${D}" aria-pressed="${dn}"><span class="r1"><span>${esc(x.name)}</span><span class="cb hw">${dn?(v===2?'½':'✓'):''}</span></span><span class="cue">${st?esc(cueTxt(st.cue)):''}</span>${ms?`<span class="miss">Missed ${DS[wdi(ms)]} · never miss twice</span>`:''}${x.two?`<span class="hk"><button class="${v===1?'on':''}" data-act="hkind" data-v="1" data-id="${x.id}" data-d="${D}" aria-pressed="${v===1}">Full</button><button class="${v===2?'on':''}" data-act="hkind" data-v="2" data-id="${x.id}" data-d="${D}" aria-pressed="${v===2}" title="${esc(x.two)}">Quick</button></span>`:''}</div>`}).join('')}</div>`;
+ else h+=`<div class="hgrid">${hs.map(x=>{const v=hVal(x.id,D),dn=!!v,st=stack(x.stack),ms=!dn&&missedPrev(x,D);return`<div class="hc${dn?' ok':''}" role="button" tabindex="0" data-act="htog" data-id="${x.id}" data-d="${D}" aria-pressed="${dn}"><span class="r1"><span>${esc(x.name)}</span><span class="cb hw">${dn?(v===2?'½':'✓'):''}</span></span><span class="cue">${st?esc(cueTxt(st.cue)):''}</span>${ms?`<span class="miss">Missed ${DS[wdi(ms)]} · never miss twice</span>`:''}</div>`}).join('')}</div>`;
  h+=artCard(D);
  const nn=S.notes.filter(n=>n.date===D).length;h+=`<p class="note" style="text-align:center"><button class="lk" data-act="go" data-v="notes" style="color:var(--green)">${nn?nn+' note'+(nn>1?'s':'')+' on this day':'Daily record: write a note'}</button></p>`;
  return h;
@@ -552,7 +552,7 @@ function vHabits(){
  g+=`<div class="hh" style="grid-column:1/3"></div>`+hs.map(x=>{const gg=goal(x.goal);return`<button class="hh" data-act="editHabit" data-id="${x.id}">${gg?`<span class="gc hw i-${inkOf(gg.role)}" aria-label="${esc((role(gg.role)||{}).name||'')}">${rletter(gg.role)}</span>`:''}<span>${esc(x.name)}</span></button>`}).join('');
  for(let d=1;d<=days;d++){const D=y+'-'+pad(m)+'-'+pad(d);const td=D===T?' tdy':'';
   g+=`<div class="dn${td}">${d}</div><div class="wd${td}">${DL[wdi(D)]}</div>`;
-  g+=hs.map(x=>{const on=hOn(x,D),dn=hDone(x.id,D),fut=D>T,rest=!on&&!x.archived&&x.days&&!x.days.includes(wdi(D))&&(!x.from||x.from<=D||fut);return`<button class="c hw${rest?' rest':on?'':' off'}${fut?' fut':''}${td}" data-act="${fut?'':'htog'}" data-id="${x.id}" data-d="${D}" aria-label="${esc(x.name)} ${D}" aria-pressed="${dn}">${dn?(hVal(x.id,D)===2?'/':'✕'):''}</button>`}).join('')}
+  g+=hs.map(x=>{const on=hOn(x,D),dn=hDone(x.id,D),fut=D>T,rest=!on&&!x.archived&&x.days&&!x.days.includes(wdi(D))&&(!x.from||x.from<=D||fut);return`<button class="c hw${rest?' rest':on?'':' off'}${fut?' fut':''}${td}" data-act="${fut?'':'htog'}" data-id="${x.id}" data-d="${D}" aria-label="${esc(x.name)} ${D}" aria-pressed="${dn}">${dn?(hVal(x.id,D)===2?'½':'✕'):''}</button>`}).join('')}
  g+=`<div class="tot" style="grid-column:1/3">Σ</div>`+hs.map(x=>{let n=0;for(let d=1;d<=days;d++)if(hDone(x.id,y+'-'+pad(m)+'-'+pad(d)))n++;return`<div class="tot">${n}</div>`}).join('');
  g+='</div>';
  h+=`<div class="ht">${g}</div><p class="note">Tap a square to cross it off. Shaded squares are rest days for that habit.</p>`;
